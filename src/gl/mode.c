@@ -286,6 +286,65 @@ int mxgl_set_mode(int mode) {
   return r;
 }
 
+/* The pinned part of a texture's memory (its tail: the levels not split
+   off, and its CLUT) moved, with the pointers into it: to pageable memory
+   while suspended, back to pinned memory at the resume. Nothing reads it
+   meanwhile (no frame runs); with VM only (gl_assets). A shell beside a
+   game kept 512 KB of its font pinned so. */
+static void tex_move(struct tex *t, void *to) {
+  u8 *from = t->m.tail_mem;
+  u32 n = t->m.tail_bytes + ((t->clut_bytes + 63) & ~63u);
+  memcpy(to, from, n);
+  s32 d = (s32)((u8 *)to - from);
+  for (u32 lv = t->m.tail; lv < t->m.levels; lv++)
+    t->m.level[lv] = (u8 *)t->m.level[lv] + d;
+  if (t->m.clut)
+    t->m.clut = (u8 *)t->m.clut + d;
+  if (t->oclut)
+    t->oclut = (u32 *)((u8 *)t->oclut + d);
+  t->data = to;
+  t->m.tail_mem = to;
+}
+static void tex_away(struct tex *t) {
+  if (!gl_assets || !t->used || !t->m.tail_mem || t->away)
+    return;
+  void *p = mx_heap_alloc(gl_assets, t->m.tail_bytes + ((t->clut_bytes + 63) & ~63u), 64);
+  if (!p)
+    return; /* it stays pinned */
+  void *old = t->m.tail_mem;
+  tex_move(t, p);
+  mx_heap_free(gl_heap, old);
+  t->away = 1;
+}
+static int tex_back(struct tex *t) {
+  if (!t->away)
+    return 0;
+  void *p = mx_heap_alloc(gl_heap, t->m.tail_bytes + ((t->clut_bytes + 63) & ~63u), 64);
+  if (!p)
+    return -1;
+  void *old = t->m.tail_mem;
+  tex_move(t, p);
+  mx_heap_free(gl_assets, old);
+  t->away = 0;
+  tex_writeback(t);
+  tex_new_gen(t); /* its levels are elsewhere: placed again */
+  return 0;
+}
+static void textures_away(void) {
+  for (int i = 0; i < MAX_TEX; i++)
+    tex_away(&texs[i]);
+  for (int i = 0; i < MAX_TWIN; i++)
+    tex_away(&twins[i]);
+}
+static int textures_back(void) {
+  int r = 0;
+  for (int i = 0; i < MAX_TEX; i++)
+    r |= tex_back(&texs[i]);
+  for (int i = 0; i < MAX_TWIN; i++)
+    r |= tex_back(&twins[i]);
+  return r;
+}
+
 /* mxgl_suspend, mxgl_resume: the memory the frames need given back while
    the program draws nothing (a shell waiting beside a game) */
 static int suspended = -1, suspended_flags;
@@ -321,6 +380,7 @@ void mxgl_suspend(void) {
     mx_heap_free(gl_stream, arena[i]);
     arena[i] = NULL;
   }
+  textures_away();
   if (vp_ram)
     gl_free(vp_ram), gl_free(vo_ram);
   vp_ram = NULL, vo_ram = NULL, v_cache_n = 0;
@@ -334,6 +394,11 @@ int mxgl_suspended(void) { return suspended >= 0; }
 int mxgl_resume(void) {
   if (suspended < 0)
     return 0;
+  /* the textures first: one without memory now is tried again next time */
+  if (textures_back() < 0) {
+    mx_printf("mxgl: no pinned memory for the textures yet\n");
+    return -2;
+  }
   for (int i = 0; i < 2; i++) {
     arena[i] = mx_heap_alloc(gl_stream, ARENA_BYTES, 64);
     if (arena[i])

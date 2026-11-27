@@ -84,13 +84,15 @@ void mxgl_deflicker(int on);
    game): mxgl_suspend ends the frame begun, stops the pipeline and gives
    back the memory the frames need: the arenas, beam racing's records, the
    display lists' draws (their names stay: make the lists again) and their pool. The
-   textures stay (their names, parameters and texels in main memory);
-   glDeleteTextures before it gives their memory back too. No GL call may
+   textures stay (their names, parameters and texels in main memory), with
+   VM in pageable memory meanwhile (their pinned part moved there and back:
+   a program beside another keeps none of it pinned); glDeleteTextures
+   before it gives their memory back too. No GL call may
    draw until mxgl_resume, which takes the memory again and sets the mode
    that was set (the pipeline starts again, GS memory is filled again as
    after mxgl_set_mode). Returns mxgl_set_mode's value (0, or -1: running,
    without beam racing or in the console's own mode), or -2 without memory
-   for the arenas: still suspended (mxgl_suspended 1), mxgl_resume again
+   for the textures or the arenas: still suspended (mxgl_suspended 1), mxgl_resume again
    later. */
 void mxgl_suspend(void);
 int mxgl_resume(void);

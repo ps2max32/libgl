@@ -168,6 +168,8 @@ struct tex {
   struct mx_tex_mem m;   /* its levels in GS format (m.level[], 64-byte aligned): the
                             upper ones pageable (m.head), the others pinned */
   u32 bytes;             /* all levels */
+  u32 clut_bytes;        /* the CLUT after its levels in m.tail_mem (tex_alloc_mem) */
+  u8 away;               /* mxgl_suspend moved m.tail_mem to pageable memory */
   void *data;            /* its texels are there (m.tail_mem), or NULL */
   struct mx_tex mt;      /* the levels in GS memory (mx_vcache: valid until a lookup misses) */
   u32 gen;               /* its texels' number: with the struct's address the cache's key */
@@ -240,6 +242,7 @@ static int tex_alloc_mem(struct tex *t, u32 clut_bytes) {
   }
   t->data = t->m.tail_mem;
   t->oclut = clut_bytes ? t->m.clut : NULL;
+  t->clut_bytes = clut_bytes, t->away = 0;
   return 0;
 }
 /* its texels written: out of the D-cache for the DMAC */
