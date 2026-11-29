@@ -582,6 +582,10 @@ void APIENTRY glTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsi
   struct tex *t = &texs[bound];
   if (!t->data)
     return;
+  if (t->mapped) { /* its upper levels are read only (mxgl_TexImageMapped) */
+    gl_error(GL_INVALID_OPERATION);
+    return;
+  }
   /* GL_BLEND's and GL_ADD's copies: made again when drawn */
   tex_drop_twin_ch(t, TWIN_ENV_A);
   tex_drop_twin_ch(t, TWIN_ENV_B);

@@ -170,6 +170,8 @@ struct tex {
   u32 bytes;             /* all levels */
   u32 clut_bytes;        /* the CLUT after its levels in m.tail_mem (tex_alloc_mem) */
   u8 away;               /* mxgl_suspend moved m.tail_mem to pageable memory */
+  u8 mapped;             /* m.head is the program's (mxgl_TexImageMapped: a mapped
+                            file): read only, not freed here */
   void *data;            /* its texels are there (m.tail_mem), or NULL */
   struct mx_tex mt;      /* the levels in GS memory (mx_vcache: valid until a lookup misses) */
   u32 gen;               /* its texels' number: with the struct's address the cache's key */
@@ -218,7 +220,9 @@ static void tex_drop(struct tex *t) {
 /* its texels freed once no frame reads them */
 static void defer_free(void *p);
 static void tex_free_mem(struct tex *t) {
-  defer_free(t->m.head);
+  if (!t->mapped)
+    defer_free(t->m.head);
+  t->mapped = 0;
   defer_free(t->m.tail_mem);
   t->m = (struct mx_tex_mem){0};
   t->data = NULL, t->oclut = NULL;

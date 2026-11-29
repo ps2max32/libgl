@@ -167,3 +167,85 @@ void APIENTRY glCompressedTexImage2DARB(GLenum target, GLint level, GLenum ifmt,
                                         GLsizei h, GLint border, GLsizei bytes, const GLvoid *data) {
   glCompressedTexImage2D(target, level, ifmt, w, h, border, bytes, data);
 }
+
+/* mxgl_TexImageMapped (<mxgl.h>): T8 levels as GS memory takes them, in
+   memory the program keeps (a mapped file). The upper levels (two at most,
+   as mx_tex_mem_alloc's split, down to MX_VCACHE_TAIL_MIN a side) are
+   read from there: the head of the texture's memory, pageable and never
+   written, so its pages are given up without a write; the other levels and
+   the CLUT are copied into pinned memory (the tail), as any texture's. */
+void mxgl_TexImageMapped(int w, int h, int levels, const void *const *level, const unsigned char (*clut)[4],
+                         int alpha) {
+  pq_flush();
+  tex_serial++;
+  GLuint b = TBOUND;
+  if (!b || b >= MAX_TEX)
+    return;
+  if (w < 8 || h < 8 || (w & (w - 1)) || (h & (h - 1)) || levels < 1 || !level || !level[0]) {
+    gl_error(GL_INVALID_VALUE);
+    return;
+  }
+  struct tex *t = &texs[b];
+  tex_drop_twin(t);
+  tex_brightness = 0;
+  tex_set_image(t, GL_COLOR_INDEX8_EXT, w, h, NULL); /* frees the old texels and CLUT */
+  tex_free_mem(t);
+  t->psm = MX_GS_PSM_T8;
+  t->pal = !clut, t->bright = 0;
+  t->alpha = alpha, t->alpha_fmt = alpha;
+  u32 nl = (u32)levels < t->max_levels ? (u32)levels : t->max_levels;
+  struct mx_tex_mem *m = &t->m;
+  *m = (struct mx_tex_mem){0};
+  m->levels = (u8)nl;
+  /* the head: the upper levels as they lie, when they lie one after the
+     other as mx_tex_level_bytes counts them */
+  u32 tail = 0;
+  if (gl_assets)
+    while (tail < 2 && tail + 1 < nl && ((u32)w >> (tail + 1)) >= MX_VCACHE_TAIL_MIN &&
+           ((u32)h >> (tail + 1)) >= MX_VCACHE_TAIL_MIN)
+      tail++;
+  for (u32 lv = 0; lv + 1 < tail; lv++)
+    if ((const u8 *)level[lv + 1] != (const u8 *)level[lv] + mx_tex_level_bytes(t->psm, t->lw, t->lh, lv))
+      tail = 0;
+  m->tail = (u8)tail;
+  t->bytes = 0;
+  for (u32 lv = 0; lv < nl; lv++) {
+    u32 n = mx_tex_level_bytes(t->psm, t->lw, t->lh, lv);
+    t->bytes += n;
+    if (lv < tail)
+      m->head_bytes += n;
+    else
+      m->tail_bytes += n;
+  }
+  u32 cb = clut ? 1024 : 0;
+  m->tail_mem = mx_heap_alloc(gl_heap, m->tail_bytes + cb, 64);
+  if (!m->tail_mem) {
+    *m = (struct mx_tex_mem){0};
+    t->data = NULL;
+    gl_error(GL_OUT_OF_MEMORY);
+    return;
+  }
+  m->head = tail ? (void *)level[0] : NULL;
+  u8 *tp = m->tail_mem;
+  for (u32 lv = 0; lv < nl; lv++) {
+    u32 n = mx_tex_level_bytes(t->psm, t->lw, t->lh, lv);
+    if (lv < tail)
+      m->level[lv] = (void *)level[lv];
+    else
+      memcpy(tp, level[lv], n), m->level[lv] = tp, tp += n;
+  }
+  t->mapped = tail != 0;
+  t->data = m->tail_mem;
+  t->clut_bytes = cb, t->away = 0;
+  t->oclut = NULL;
+  if (clut) {
+    m->clut = tp;
+    t->oclut = (u32 *)tp;
+    for (u32 i = 0; i < 256; i++)
+      t->oclut[csm1(i)] = (u32)clut[i][0] | (u32)clut[i][1] << 8 | (u32)clut[i][2] << 16 |
+                          (u32)((clut[i][3] + 1u) >> 1) << 24;
+  }
+  t->levels = nl;
+  mx_dcache_writeback(m->tail_mem, m->tail_bytes + cb);
+  tex_new_gen(t); /* new texels: a new key */
+}

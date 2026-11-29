@@ -109,6 +109,18 @@ void mxgl_deflicker(int on);
    field). Compile-time defaults: MXGL_BEAM_SWAP, MXGL_BEAM_STRIP,
    MXGL_BEAM_AHEAD. */
 void mxgl_beam_tune(int swap, int strip_lines, int ahead);
+/* The bound texture from T8 levels as GS memory takes them (a byte a texel,
+   each level as long as maxsdk's mx_tex_level_bytes: 64-byte multiples),
+   w x h (powers of two, 8 or more), levels of them (level[0] .. ), in memory
+   the program keeps while the texture is there and never writes (a mapped
+   file, mx_vm_map_file): the upper levels are read from there as they lie
+   (when they lie one after the other: pageable, never written, so memory
+   gives them up without a write), the others are copied. clut: 256 entries
+   of R, G, B, A (A 255 opaque) in index order, copied; NULL: the shared
+   palette (mxgl_Palette, glColorTableEXT). alpha: the texture's format has
+   alpha (as GL_RGBA's). glTexSubImage2D refuses such a texture. */
+void mxgl_TexImageMapped(int w, int h, int levels, const void *const *level, const unsigned char (*clut)[4],
+                         int alpha);
 /* While the program draws nothing for a time (a shell waiting beside a
    game): mxgl_suspend ends the frame begun, stops the pipeline and gives
    back the memory the frames need: the arenas, beam racing's records, the
