@@ -33,8 +33,18 @@ static void image_xfer_at(u32 dbp, u32 dbw, u32 psm, u32 y, u32 w, u32 h, u32 bp
   flush_out();
   u32 qwc = w * h * bpp / 16;
   st_cur.upload_kb += qwc / 64;
-  u64 *c = mx_frame_reserve(6 + 3 * (qwc / 0x7FFF + 1));
   const u8 *d = data;
+  /* VM data (a texture's pageable upper levels): pinned until the frame
+     that reads it is done, and sent a physical piece at a time. Its lock
+     (one piece, mx_vm_lock) is not needed: it can fail (no run of frames
+     that long, a neighbour's page pinned) and then the texels go all the
+     same (changed lines of a texture in GS memory). */
+  int vm = mx_is_vm(d);
+  if (vm) {
+    mx_vm_pin(d, qwc * 16, 0);
+    mx_frame_unlock(d, qwc * 16);
+  }
+  u64 *c = mx_frame_reserve(6 + 3 * (vm ? qwc / (MX_VM_PAGE / 16) + 2 : qwc / 0x7FFF + 1));
   c = mx_e_cnt(c, 5, flush && GS_DREW ? mx_vif_flush() : mx_vif_nop(), mx_vif_direct(5));
   /* the batches before are drawn: no FLUSH needed before the next
      register writes, unless this went into the once record, apart from
@@ -48,6 +58,8 @@ static void image_xfer_at(u32 dbp, u32 dbw, u32 psm, u32 y, u32 w, u32 h, u32 bp
   c = mx_e_ad(c, MX_GS_REG_TRXDIR, 0);
   while (qwc) {
     u32 n = qwc > 0x7FFF ? 0x7FFF : qwc;
+    if (vm)
+      n = mx_vm_first_piece(d, n * 16).bytes / 16;
     c = mx_e_cnt(c, 1, mx_vif_nop(), mx_vif_direct(1));
     c = mx_e_giftag(c, n, n == qwc, -1, MX_GIF_FLG_IMAGE, 0, 0);
     c = mx_e_ref(c, d, n, mx_vif_nop(), mx_vif_direct(n));
