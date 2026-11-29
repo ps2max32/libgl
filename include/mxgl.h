@@ -24,8 +24,8 @@ void mxgl_init(void);
    - MXGL_SD: under MXOS (libmxk, kernel version 31) the system's mode, the
      shell's video.mode; standalone NTSC or PAL, the console's own (its
      BIOS's region). Under MXOS a mode by name is set only where the
-     program may take it (video.scale native and the mode in video.allowed),
-     else the system's mode: a game asks MXGL_SD unless its user chose one
+     program may take it (the mode in video.allowed, mxgl_modes), else the
+     system's mode: a game asks MXGL_SD unless its user chose one
    - MXGL_NTSC: 640 x 448, 60 Hz; MXGL_PAL: 640 x 512, 50 Hz; interlaced
    - MXGL_1080I: 1920 x 1080 interlaced; MXGL_1080I50 the same at 50 Hz
    - MXGL_480P: 640 x 480, MXGL_576P: 640 x 576, progressive (60, 50 Hz)
@@ -63,7 +63,22 @@ enum { MXGL_SD, MXGL_NTSC, MXGL_PAL, MXGL_1080I, MXGL_480P, MXGL_576P, MXGL_720P
 /* the mode as asked, not checked against the system's settings (the shell,
    which makes them) */
 #define MXGL_EXACT 0x400
+/* beam racing, 24-bit colour and the flicker filter as the system draws in
+   the mode (MXOS: the shell's video.beam, video.depth, video.deflicker,
+   <mx/screen.h>'s mx_screen_style), in place of MXGL_BEAM and MXGL_RGB24:
+   a game's "auto" is MXGL_SD | MXGL_SYSTEM, a mode its user chose that
+   mode | MXGL_SYSTEM. Standalone: the flags given */
+#define MXGL_SYSTEM 0x800
 int mxgl_set_mode(int mode);
+/* The modes a game's user may choose (a video setting, "auto" and these):
+   under MXOS video.allowed (mx_screen_modes: the modes confirmed on this
+   TV, video.mode among them), standalone the console's NTSC or PAL; up to
+   max into list, as MXGL_* modes, the system's first. Returns how many. */
+int mxgl_modes(int *list, int max);
+/* a mode's name as MXOS's settings write it ("480i", "1080i", ...), "auto"
+   for MXGL_SD; and back: the mode of a name ("auto", "" or unknown: MXGL_SD) */
+const char *mxgl_mode_label(int mode);
+int mxgl_mode_by_label(const char *name);
 /* Dithering into 16 bits: n (up to 16) DIMX values (the GS's 4 x 4 matrix,
    offsets -4..3), used in turn: with beam racing one a field (each field
    is drawn anew: two that complement each other give twice the shades on

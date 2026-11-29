@@ -177,9 +177,10 @@ void mxgl_dither(const unsigned long long *dimx, int n) {
 
 /* The system's video settings (<mx/screen.h>, MXOS kernel version 31): under
    the kernel (libmxk) MXGL_SD is video.mode, and a mode asked for by name is
-   used only where the program may take it (video.scale native and the mode
-   in video.allowed), else video.mode too; with MXGL_EXACT as asked (the
-   shell).
+   used only where the program may take it (video.allowed: the modes
+   confirmed on this TV), else video.mode too; with MXGL_EXACT as asked (the
+   shell). MXGL_SYSTEM: the system's beam racing, colour depth and flicker
+   filter in that mode (mx_screen_style).
    Standalone (libmx): MXGL_SD is the console's region's, a mode by name is
    used as asked. */
 #include <mx/kernel.h>
@@ -214,9 +215,49 @@ static int mode_for(int mode) {
   return mx_screen_modes(&c) >> screen_of[mode] & 1 ? mode : sys;
 }
 
+int mxgl_modes(int *list, int max) {
+  int n = 0, sd = mx_video_default() == &mx_video_pal ? MXGL_PAL : MXGL_NTSC;
+  if (!under_kernel()) {
+    if (max > 0)
+      list[n++] = sd;
+    return n;
+  }
+  struct mx_screen_conf c;
+  mx_screen_conf(&c);
+  u32 allowed = mx_screen_modes(&c);
+  int sys = mode_for(MXGL_SD);
+  if (n < max)
+    list[n++] = sys;
+  for (int i = 1; i < NMODES && n < max; i++)
+    if (i != sys && allowed >> screen_of[i] & 1)
+      list[n++] = i;
+  return n;
+}
+
+const char *mxgl_mode_label(int mode) {
+  return mode > 0 && mode < NMODES ? mx_screen_name(screen_of[mode]) : "auto";
+}
+
+int mxgl_mode_by_label(const char *name) {
+  u32 s = name ? mx_screen_mode_of(name) : 0;
+  for (int i = 1; s && i < NMODES; i++)
+    if (screen_of[i] == s)
+      return i;
+  return MXGL_SD;
+}
+
 int mxgl_set_mode(int mode) {
   int flags = mode & (MXGL_BEAM | MXGL_RGB24);
+  int sys_style = mode & MXGL_SYSTEM;
   mode = mode & MXGL_EXACT && (mode & 0xFF) != MXGL_SD && (mode & 0xFF) < NMODES ? mode & 0xFF : mode_for(mode & 0xFF);
+  if (sys_style && under_kernel()) {
+    struct mx_screen_conf c;
+    struct mx_screen_style st;
+    mx_screen_conf(&c);
+    mx_screen_style(&c, screen_of[mode], &st);
+    flags = (st.beam ? MXGL_BEAM : 0) | (st.rgb24 ? MXGL_RGB24 : 0);
+    mxgl_deflicker(st.deflicker);
+  }
   if (mode == mode_set && flags == mode_want)
     return 0;
   if (mode_set >= 0) {
