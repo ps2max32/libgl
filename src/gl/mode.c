@@ -75,7 +75,29 @@ static int start_buffers(const struct mx_video_mode *m, int w, int h, u32 zpsm) 
    apart) in psm, Z (16 bits; Z32 for 32-bit colour) in the passes' strips;
    the records of the frame stream (each played every field until the next
    replaces it) and arenas 2, 3 are taken while it is on */
+#ifndef MXGL_BEAM_SWAP
+#define MXGL_BEAM_SWAP 1
+#endif
+#ifndef MXGL_BEAM_STRIP
+#define MXGL_BEAM_STRIP -1
+#endif
+#ifndef MXGL_BEAM_AHEAD
+#define MXGL_BEAM_AHEAD 0
+#endif
+static int beam_swap = MXGL_BEAM_SWAP, beam_strip = MXGL_BEAM_STRIP, beam_ahead = MXGL_BEAM_AHEAD;
+
+void mxgl_beam_tune(int swap, int strip_lines, int ahead) {
+  beam_swap = swap, beam_strip = strip_lines, beam_ahead = ahead;
+}
+
 static int start_beam(const struct mx_video_mode *m, int w, int h, u32 psm) {
+  /* the strips: -1 is 128 lines with the last 28 merged in a 540-line
+     picture (1080i: four passes, each with the time of the two strips that
+     are neither its own nor its Z; Quake III measured fewer passes
+     overtaken by the beam than with three), a third elsewhere */
+  int lines = beam_strip >= 0 ? beam_strip : h == 540 ? 128 : 0;
+  mx_hires_strip_lines((u32)lines);
+  mx_hires_merge_last(lines > 0);
   if (!hires_mem)
     hires_mem = mx_heap_alloc(gl_stream, REC_BYTES + 2 * ARENA_BYTES, 64);
   if (!hires_mem)
@@ -83,6 +105,8 @@ static int start_beam(const struct mx_video_mode *m, int w, int h, u32 psm) {
   mx_vu_reset(2);
   if (mx_hires_init(m, (u32)w, (u32)h, psm, hires_mem, REC_BYTES, (void *)0x70002000, 0x2000) < 0)
     return -1;
+  mx_hires_swap_strips(beam_swap);
+  mx_hires_ahead(beam_ahead > 0 ? (u32)beam_ahead : MX_HIRES_SLOTS - 2);
   fb_w = w, fb_h = h;
   for (int i = 2; i < NARENA; i++) {
     arena[i] = hires_mem + REC_BYTES + (u32)(i - 2) * ARENA_BYTES;

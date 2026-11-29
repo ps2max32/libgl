@@ -138,6 +138,41 @@ What is left, by the profiles: the texture cache's search (maxsdk `vcache`:
 mixing about 16% (PCSX2); Descent 3's portal walk (`FaceIntersectsPortal` 10%) and
 its per-polygon draws (libgl's `set_state`, `prepare_state`, `update_matrix`).
 
+## Beam racing: a frame from the next strip (2026-11-29)
+
+Timedemos in 1080i with beam racing on a SCPH-90006 (kernel 54), the games as MXOS
+programs (VM) started by the kernel. Before: a frame shown from a field's first pass
+only (at most a frame a field), three strips. After: a frame shown from the next
+strip's pass on, four strips of 128 lines (`mxgl_beam_tune`'s defaults, `<mxgl.h>`).
+
+| Game, demo | Before | After | Passes overtaken by the beam (before, after) |
+|---|---|---|---|
+| Quake 1, `timedemo demo1` (969 frames) | 59.0 | **77.9**, 77.7 | 4, 0 |
+| Quake 2, `demo1.dm2` (689 frames) | 50.4 | **53.7**, 52.4 | 35, 0 |
+
+- About four in five frames are now shown from a strip other than a field's first.
+- A field's passes take about 10.4 ms of 16.7 in both games (the longest pass 4.8 ms):
+  VU1 and the GS are not the limit, so a half width under load would not help them.
+- What a frame costs the EE during the timedemo (the games' `ps2: timedemo` line):
+  TLB refills 369 a frame in Quake 1, 450 in Quake 2, about 1.3 % of the time; the
+  millions of a whole run are the loading. Quake 2 also swaps during the demo (30-40
+  pages in, about 50 out) and Quake 1 does not; the EE waiting on those is most of
+  what is left of its idle time (19 % of the profile).
+- Measured with the kernel's sampling profiler (`PERF=`, `tools/mxperf.py`): libgl 35-40 %
+  of the EE's cycles and 60-70 % of its I-cache misses (`set_state`, `prepare_state`,
+  `draw_tris_`, `draw_polys`), the games' own code 22-27 %.
+
+```
+make -C apps/quake1 OUT=$PWD/build/apps/b1 ARGS="+vid_ps2mode 1080i +timedemo demo1" [MXGL_BEAM_SWAP=0 MXGL_BEAM_STRIP=0]
+make -C apps/quake2 OUT=$PWD/build/apps/b2 ARGS="+set vid_ps2mode 1080i +set timedemo 1 +demomap demo1.dm2" [VMHIST=1]
+```
+
+Both end with the timedemo (Quake 2 too since this change) and print `ps2: timedemo`
+(time and TLB refills a frame, swap) and `ps2: beam` (late and overtaken passes,
+records shown at a strip, a field's passes in us); `VMHIST=1` also writes each page's
+TLB refills to `host:quakeN.hist`, which `libs/maxsdk/tools/vmhist.py <map> <hist>`
+names by object.
+
 ## Running them again
 
 From `ps2max` (`OUT` is absolute: make runs in the game's directory):

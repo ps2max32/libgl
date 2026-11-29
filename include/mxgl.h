@@ -95,6 +95,20 @@ void mxgl_dither(const unsigned long long *dimx, int n);
    the other modes: with MXGL_BEAM a field is drawn anew at its own lines,
    the progressive modes and 1080i's stretched buffer do not flicker. */
 void mxgl_deflicker(int on);
+/* Beam racing's passes (MXGL_BEAM, <mx/hires.h>), for the next mode set
+   (mxgl_set_mode of another mode or flags): swap 1 (the default), a frame
+   waiting is shown from the next strip's pass on, not from a field's first
+   (mx_hires_swap_strips: a field may show strips of two frames, and a
+   frame that is done just after a field's start does not wait for the next
+   field); strip_lines: the strips' height (0: a third of the picture, as
+   before; -1, the default: 128 lines in the 540-line pictures of 1080i,
+   the last 28 lines part of the fourth strip, mx_hires_merge_last: four
+   passes a field, each with two strips' time; a third elsewhere); ahead:
+   the frames that may wait to be shown (mx_hires_ahead; 0, the default: as
+   many as there are, two; 1: what is drawn is shown at the next strip or
+   field). Compile-time defaults: MXGL_BEAM_SWAP, MXGL_BEAM_STRIP,
+   MXGL_BEAM_AHEAD. */
+void mxgl_beam_tune(int swap, int strip_lines, int ahead);
 /* While the program draws nothing for a time (a shell waiting beside a
    game): mxgl_suspend ends the frame begun, stops the pipeline and gives
    back the memory the frames need: the arenas, beam racing's records, the

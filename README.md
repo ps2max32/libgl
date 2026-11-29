@@ -205,14 +205,22 @@ and sets the mode without it.
 - The passes own FRAME, ZBUF, XYOFFSET and SCISSOR: draws without Z writes use GS
   context 2 (ZMSK), so state goes to both contexts; `glScissor` and `glColorMask` are not
   kept, `glReadPixels` gives zeros.
-- A frame is played until the next replaces it (four records, two arenas more): at most
-  a frame a field is shown.
+- A frame is played until the next replaces it (four records, two arenas more). A
+  frame that is done is shown from the next strip's pass on (`mx_hires_swap_strips`),
+  not from the next field: a field may show strips of two frames, and a frame done
+  just after a field's start does not wait a whole field. In 1080i the strips are 128
+  lines, the last 28 lines part of the fourth (`mx_hires_merge_last`): four passes a
+  field, each with the beam time of two strips. `mxgl_beam_tune(swap, strip_lines,
+  ahead)` (for the next mode set) changes these; `MXGL_BEAM_SWAP`, `MXGL_BEAM_STRIP`,
+  `MXGL_BEAM_AHEAD` are its defaults at build time (`MXGL_BEAM_SWAP=0
+  MXGL_BEAM_STRIP=0`: a frame a field at most, three strips, as before 2026-11-29).
 - Texture uploads go into the frame's once record, sent over PATH3 while the frames
   before are shown, not repeated in each pass; a frame that refills GS memory keeps
   them in its passes (in order), and the frame after uploads all it uses.
 - The GS draws each frame once per strip, every field (VU1 runs it again too): its
-  fill and the frame's batches are the limit (a pass has the beam time of one strip:
-  1080i about 5.5 ms, SD about 4 ms).
+  fill and the frame's batches are the limit (a pass has the beam time of the strips
+  that are neither its own nor its Z: 1080i two strips of 128 lines, about 7.9 ms; SD
+  about 4 ms).
 - `mxgl_screenshot` saves both fields (1920 x 1080, 640 x 448 / 512).
 
 ## Speed (both modes)
