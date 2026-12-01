@@ -33,6 +33,13 @@ void APIENTRY glGetIntegerv(GLenum p, GLint *v) {
   case GL_DEPTH_BITS: *v = zmax == ZMAX_Z16 ? 16 : 24; break;
   case GL_MAX_LIST_NESTING: *v = 1; break;
   case GL_MAX_VIEWPORT_DIMS: v[0] = 2048, v[1] = 2048; break;
+  /* the state a program saves and sets again (PrBoom's fuzz sprites): a 0
+     would come back as GL_ZERO, GL_ZERO, which no draw can blend with */
+  case GL_BLEND_SRC: case GL_BLEND_SRC_RGB: case GL_BLEND_SRC_ALPHA: *v = (GLint)gl.sf; break;
+  case GL_BLEND_DST: case GL_BLEND_DST_RGB: case GL_BLEND_DST_ALPHA: *v = (GLint)gl.dfac; break;
+  case GL_ALPHA_TEST_FUNC: *v = (GLint)gl.afunc; break;
+  case GL_DEPTH_FUNC: *v = (GLint)gl.dfunc; break;
+  case GL_CULL_FACE_MODE: *v = (GLint)gl.cullface; break;
   default: *v = 0; gl_error(GL_INVALID_ENUM); break;
   }
 }

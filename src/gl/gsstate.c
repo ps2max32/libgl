@@ -70,6 +70,12 @@ static int blend_mode(u64 *alpha, const struct tex *t) {
     *alpha = mx_gs_alpha(2, 1, 0, 1, 0);
     return 1;
   }
+  /* DST_COLOR ONE_MINUS_SRC_ALPHA (PrBoom's "darken" fuzz: Cd Cs + Cd (1 - As),
+     its colour 0.2): Cd (1 - As), without the small Cd Cs the GS cannot add */
+  if (s == GL_DST_COLOR && d == GL_ONE_MINUS_SRC_ALPHA) {
+    *alpha = mx_gs_alpha(2, 1, 0, 1, 0);
+    return 1;
+  }
   if (s == GL_ONE && d == GL_ONE_MINUS_SRC_ALPHA) {
     *alpha = mx_gs_alpha(0, 1, 0, 1, 0);
     return 1;

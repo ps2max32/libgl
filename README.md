@@ -99,6 +99,10 @@ What the GS cannot do is left out or done another way:
   `DST_COLOR ONE` (a dynamic light) is `Cd * (1 + As)`, the vertex alpha the light's strength.
   Colour in these is lost; a game can tint the surface's own pass (Quake 3 uses the vertex
   light's hue).
+  `DST_COLOR ONE_MINUS_SRC_ALPHA` (PrBoom's darkening fuzz) is `Cd * (1 - As)`, without the
+  `Cd * Cs` the GS cannot add. Other blends are refused ("draw refused" on the console).
+- `glGetIntegerv` gives the blend factors, the alpha and depth test functions and the cull
+  face, so a program can save and set them again.
 - No destination alpha (`GL_ALPHA_BITS` 0): `DST_ALPHA` is 1. The depth tests
   are LESS, LEQUAL (EQUAL: the same vertices), ALWAYS, NEVER (GS Z is larger nearer).
 - With beam racing `glScissor` and `glReadPixels` are not kept (the passes own SCISSOR and
