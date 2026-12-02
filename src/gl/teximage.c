@@ -484,7 +484,11 @@ static void tex_set_image(struct tex *t, GLint ifmt, GLsizei w, GLsizei h, const
           break;
         }
       }
-  tex_free_mem(t);
+  /* the same shape as before (a video's frames): its memory kept, written
+     in place (as glTexSubImage2D: a frame in flight may take the new texels);
+     a new allocation each time would page in and lock a new head */
+  u32 old_w = t->w, old_h = t->h, old_psm = t->psm, old_levels = t->max_levels;
+  int old_ok = t->data && !t->mapped && !t->oclut && !t->planar;
   t->w = (u32)w, t->h = (u32)h;
   t->lw = ilog2((u32)w), t->lh = ilog2((u32)h);
   t->alpha = alpha;
@@ -537,7 +541,11 @@ static void tex_set_image(struct tex *t, GLint ifmt, GLsizei w, GLsizei h, const
   t->max_levels = tex_one_level ? 1 : mx_tex_max_levels(t->lw, t->lh, 8);
   tex_one_level = 0;
   t->levels = 1;
-  tex_alloc_mem(t, 0); /* the DMAC reads it (IMAGE) */
+  if (!(old_ok && !planar && old_w == t->w && old_h == t->h && old_psm == t->psm &&
+        old_levels == t->max_levels)) {
+    tex_free_mem(t);
+    tex_alloc_mem(t, 0); /* the DMAC reads it (IMAGE) */
+  }
   tex_new_gen(t); /* new texels: a new key */
   if (!t->data)
     return;
