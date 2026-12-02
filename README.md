@@ -2,7 +2,7 @@
 
 OpenGL on the PS2's GS, on `libs/maxsdk`'s frame pipeline: GL 1.1, with the GL 1.2 - 1.5 and
 OpenGL ES 1.1 calls the GS can do as extensions. The games call it as they would any GL (the
-GL renderers of the Quake engines: `apps/quake1`, `quake2`, `quake3`); only set-up, the end of a
+GL renderers of the Quake engines: `games/quake1`, `quake2`, `quake3`); only set-up, the end of a
 frame and the screen are the PS2's own (`mxgl.h`).
 
 | | |

@@ -163,8 +163,8 @@ strip's pass on, four strips of 128 lines (`mxgl_beam_tune`'s defaults, `<mxgl.h
   `draw_tris_`, `draw_polys`), the games' own code 22-27 %.
 
 ```
-make -C apps/quake1 OUT=$PWD/build/apps/b1 ARGS="+vid_ps2mode 1080i +timedemo demo1" [MXGL_BEAM_SWAP=0 MXGL_BEAM_STRIP=0]
-make -C apps/quake2 OUT=$PWD/build/apps/b2 ARGS="+set vid_ps2mode 1080i +set timedemo 1 +demomap demo1.dm2" [VMHIST=1]
+make -C games/quake1 OUT=$PWD/build/apps/b1 ARGS="+vid_ps2mode 1080i +timedemo demo1" [MXGL_BEAM_SWAP=0 MXGL_BEAM_STRIP=0]
+make -C games/quake2 OUT=$PWD/build/apps/b2 ARGS="+set vid_ps2mode 1080i +set timedemo 1 +demomap demo1.dm2" [VMHIST=1]
 ```
 
 Both end with the timedemo (Quake 2 too since this change) and print `ps2: timedemo`
@@ -178,24 +178,24 @@ names by object.
 From `ps2max` (`OUT` is absolute: make runs in the game's directory):
 
 ```
-make -C apps/quake1 OUT=$PWD/build/apps/n1 FRAMES=2500 ARGS="+timedemo demo1 [+vid_beam 1 +vid_rgb24 1 | +vid_mode 1 +vid_beam 1]"
-make -C apps/quake2 OUT=$PWD/build/apps/n2 FRAMES=3000 ARGS="+set timedemo 1 +demomap demo1.dm2 [+set vid_beam 1 +set vid_rgb24 1 | +set vid_hires 1 +set vid_beam 1]"
-make -C apps/quake3 OUT=$PWD/build/apps/n3 FRAMES=2000 ARGS="+set r_mode -2 +set r_customheight 448 +set timedemo 1 +demo four [+set r_ps2beam 1 +set r_colorbits 32]"
+make -C games/quake1 OUT=$PWD/build/apps/n1 FRAMES=2500 ARGS="+timedemo demo1 [+vid_beam 1 +vid_rgb24 1 | +vid_mode 1 +vid_beam 1]"
+make -C games/quake2 OUT=$PWD/build/apps/n2 FRAMES=3000 ARGS="+set timedemo 1 +demomap demo1.dm2 [+set vid_beam 1 +set vid_rgb24 1 | +set vid_hires 1 +set vid_beam 1]"
+make -C games/quake3 OUT=$PWD/build/apps/n3 FRAMES=2000 ARGS="+set r_mode -2 +set r_customheight 448 +set timedemo 1 +demo four [+set r_ps2beam 1 +set r_colorbits 32]"
 ~/.claude/skills/ps2-hw-test/run.sh build/apps/n1/quake1.elf 1500
 ```
 
 Quake 1 without VM (the ELF runs by itself; `PROF=1` and a smaller `FRAMES`, e.g. 960, for a profile, read with `libs/maxsdk/tools/prof.py`):
 
 ```
-make -C apps/quake1 MX_MEMORY=phys OUT=$PWD/build/apps/n1phys FRAMES=2500 ARGS="-mem 12 +timedemo demo1"
+make -C games/quake1 MX_MEMORY=phys OUT=$PWD/build/apps/n1phys FRAMES=2500 ARGS="-mem 12 +timedemo demo1"
 ~/.claude/skills/ps2-hw-test/run.sh build/apps/n1phys/quake1.elf 1500
 ```
 
 Descent 3 (demo data, `d3demo.hog` in `build/ps2-hw-test/d3`):
 
 ```
-make -C apps/descent3 DEMO=1 FRAMES=600 PLAY=1 ARGS="-pilot ps2 -loadlevel polaris.d3l [-ps2beam -ps2rgb24 | -ps2hd -ps2beam]"
-~/.claude/skills/ps2-hw-test/run.sh build/apps/descent3-demo-vm/descent3.elf 1200
+make -C games/descent3 DEMO=1 FRAMES=600 PLAY=1 ARGS="-pilot ps2 -loadlevel polaris.d3l [-ps2beam -ps2rgb24 | -ps2hd -ps2beam]"
+~/.claude/skills/ps2-hw-test/run.sh build/games/descent3-demo-vm/descent3.elf 1200
 ```
 
 For 1080i Quake 3 use `+set r_mode -1 +set r_customheight 1080 +set r_ps2beam 1`.
@@ -203,4 +203,4 @@ For 1080i Quake 3 use `+set r_mode -1 +set r_customheight 1080 +set r_ps2beam 1`
 Each run ends with the timedemo's `frames ... seconds ... fps` line. Beam racing's
 `stats: beam:` lines give the late passes and the record sizes. `maxsdk: VM` gives
 the swap traffic. The game data goes in `build/ps2-hw-test/{id1,baseq2,baseq3}`;
-Quake 3 also needs `ps2tex.pk3` there (`make -C apps/quake3 pak`).
+Quake 3 also needs `ps2tex.pk3` there (`make -C games/quake3 pak`).
